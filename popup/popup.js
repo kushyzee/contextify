@@ -1,3 +1,37 @@
+const LOADING_MESSAGES = [
+  "Analyzing page…",
+  "Reading the content…",
+  "Extracting key ideas…",
+  "Thinking it through…",
+  "Almost there…",
+];
+
+let loadingInterval = null;
+let timeoutHandle = null;
+let timeoutWarnHandle = null;
+
+function startLoadingCycle() {
+  const el = document.getElementById("loadingMessage");
+  let i = 0;
+  el.textContent = LOADING_MESSAGES[0];
+  loadingInterval = setInterval(() => {
+    i = (i + 1) % LOADING_MESSAGES.length;
+    el.textContent = LOADING_MESSAGES[i];
+  }, 2500);
+}
+
+function stopLoadingCycle() {
+  clearInterval(loadingInterval);
+  clearTimeout(timeoutHandle);
+  clearTimeout(timeoutWarnHandle);
+  loadingInterval = null;
+  timeoutHandle = null;
+  timeoutWarnHandle = null;
+
+  const warn = document.getElementById("loadingTimeout");
+  if (warn) warn.classList.remove("loading__timeout--visible");
+}
+
 let currentState = "idle";
 
 const STATES = {
@@ -9,52 +43,67 @@ const STATES = {
   "no-content": document.getElementById("stateNoContent"),
 };
 
-/**
- * Transition to a named state. All other states are hidden.
- * @param {'idle'|'loading'|'success'|'cached'|'error'|'no-content'} state
- */
 function setState(state) {
+  if (currentState === "loading" && state !== "loading") stopLoadingCycle();
+  if (state === "loading") startLoadingCycle();
+
   currentState = state;
+
   for (const [name, el] of Object.entries(STATES)) {
     if (!el) continue;
     el.hidden = name !== state;
   }
+
+  const active = STATES[state];
+  if (active) {
+    requestAnimationFrame(() => active.focus());
+  }
 }
 
-// ── DOM Refs ─────────────────────────────────────────────────
 const summarizeBtn = document.getElementById("summarizeBtn");
 const refreshBtn = document.getElementById("refreshBtn");
 const retryBtn = document.getElementById("retryBtn");
 const errorResetBtn = document.getElementById("errorResetBtn");
 const noContentResetBtn = document.getElementById("noContentResetBtn");
 const cachedRefreshBtn = document.getElementById("cachedRefreshBtn");
+const cachedNewBtn = document.getElementById("cachedNewBtn");
 const copyBtn = document.getElementById("copyBtn");
 const cachedCopyBtn = document.getElementById("cachedCopyBtn");
 const themeToggle = document.getElementById("themeToggle");
+const firstRunBanner = document.getElementById("firstRunBanner");
 
-// Idle
 const idlePageTitle = document.getElementById("idlePageTitle");
 const idlePageUrl = document.getElementById("idlePageUrl");
 
-// Success
 const successBullets = document.getElementById("successBullets");
 const successInsights = document.getElementById("successInsights");
 const successReadingTime = document.getElementById("successReadingTime");
 const successWordCount = document.getElementById("successWordCount");
 
-// Cached
 const cachedBullets = document.getElementById("cachedBullets");
 const cachedInsights = document.getElementById("cachedInsights");
 const cachedReadingTime = document.getElementById("cachedReadingTime");
 const cachedWordCount = document.getElementById("cachedWordCount");
 const cachedTimestamp = document.getElementById("cachedTimestamp");
 
-// Error
 const errorTitle = document.getElementById("errorTitle");
 const errorMessage = document.getElementById("errorMessage");
 const errorHint = document.getElementById("errorHint");
 
-// ── Theme ─────────────────────────────────────────────────────
+const RESTRICTED_PREFIXES = [
+  "chrome://",
+  "chrome-extension://",
+  "about:",
+  "edge://",
+  "brave://",
+  "opera://",
+  "file://",
+];
+
+function isRestrictedUrl(url = "") {
+  return RESTRICTED_PREFIXES.some((prefix) => url.startsWith(prefix));
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
 }
@@ -80,7 +129,6 @@ themeToggle?.addEventListener("click", async () => {
   }
 });
 
-// ── Page Info (Idle State) ────────────────────────────────────
 async function loadPageInfo() {
   try {
     const [tab] = await chrome.tabs.query({
@@ -91,30 +139,20 @@ async function loadPageInfo() {
       idlePageTitle.textContent = tab.title || "Untitled Page";
       idlePageUrl.textContent = tab.url || "";
     }
+    return tab;
   } catch (err) {
     idlePageTitle.textContent = "Could not read page info";
     console.warn("[Contextify Popup] Tab query failed:", err);
+    return null;
   }
 }
 
-// ── Render Helpers ────────────────────────────────────────────
-/**
- * Sanitize a plain text string for safe innerHTML insertion.
- * Full sanitizer lives in utils/sanitizer.js; this is the popup-local version.
- * @param {string} text
- * @returns {string}
- */
 function sanitizeText(text) {
   const el = document.createElement("div");
   el.textContent = text;
   return el.innerHTML;
 }
 
-/**
- * Render bullet/insight lists.
- * @param {HTMLElement} container
- * @param {string[]} items
- */
 function renderList(container, items) {
   container.innerHTML = "";
   if (!items?.length) {
@@ -130,21 +168,12 @@ function renderList(container, items) {
   }
 }
 
-/**
- * Update badge text content while preserving the SVG icon.
- * @param {HTMLElement} badge
- * @param {string} text
- */
 function setBadgeText(badge, text) {
   const svg = badge.querySelector("svg");
   badge.textContent = text;
   if (svg) badge.prepend(svg);
 }
 
-/**
- * Render the full summary into a target set of elements.
- * Reused for both success and cached states.
- */
 function renderSummary(
   { bullets, keyInsights, readingTime, wordCount },
   targets,
@@ -155,26 +184,26 @@ function renderSummary(
   setBadgeText(targets.wordCount, `${wordCount ?? "—"} words`);
 }
 
-// ── Copy to Clipboard ─────────────────────────────────────────
 async function handleCopy(btn) {
-  const bullets = [
-    ...(btn === copyBtn ? successBullets : cachedBullets).querySelectorAll(
-      "li",
-    ),
-  ].map((li) => `• ${li.textContent}`);
-  const insights = [
-    ...(btn === copyBtn ? successInsights : cachedInsights).querySelectorAll(
-      "li",
-    ),
-  ].map((li) => `→ ${li.textContent}`);
+  const isSuccess = btn === copyBtn;
+  const bList = isSuccess ? successBullets : cachedBullets;
+  const iList = isSuccess ? successInsights : cachedInsights;
+
+  const bullets = [...bList.querySelectorAll("li")].map(
+    (li) => `• ${li.textContent}`,
+  );
+  const insights = [...iList.querySelectorAll("li")].map(
+    (li) => `→ ${li.textContent}`,
+  );
   const text = `Summary\n${bullets.join("\n")}\n\nKey Insights\n${insights.join("\n")}`;
+
   try {
     await navigator.clipboard.writeText(text);
+    const origHTML = btn.innerHTML;
     btn.classList.add("btn--copied");
-    const orig = btn.innerHTML;
     btn.textContent = "✓ Copied!";
     setTimeout(() => {
-      btn.innerHTML = orig;
+      btn.innerHTML = origHTML;
       btn.classList.remove("btn--copied");
     }, 2000);
   } catch (err) {
@@ -185,16 +214,22 @@ async function handleCopy(btn) {
 copyBtn?.addEventListener("click", () => handleCopy(copyBtn));
 cachedCopyBtn?.addEventListener("click", () => handleCopy(cachedCopyBtn));
 
-// ── Error Display ─────────────────────────────────────────────
 const ERROR_HINTS = {
   INVALID_API_KEY:
-    "Your Gemini API key appears to be invalid. Check background/config.js.",
-  RATE_LIMIT: "API rate limit reached. Wait a moment and try again.",
+    "The Gemini API key on the proxy server is invalid or missing.",
+  RATE_LIMIT: "Gemini rate limit reached. Wait a moment and try again.",
   NETWORK_ERROR:
-    "Could not reach the Gemini API. Check your internet connection.",
+    "Could not reach the proxy server. Check your internet connection.",
   NO_CONTENT: "No readable content found on this page.",
+  INSUFFICIENT_CONTENT:
+    "This page has too little text to summarize. Try an article or blog post.",
   EXTRACTION_FAILED:
-    "Content extraction failed. The page may be using an unsupported format.",
+    "Content extraction failed. The page may use an unsupported format.",
+  INJECTION_FAILED:
+    "This page cannot be summarized (restricted browser page or PDF).",
+  SERVER_MISCONFIGURED:
+    "The proxy server is missing its API key. Check Vercel environment variables.",
+  PROXY_ERROR: "The proxy server returned an error. Try again shortly.",
   UNEXPECTED_ERROR:
     "An unexpected error occurred. Try reloading the extension.",
 };
@@ -202,52 +237,96 @@ const ERROR_HINTS = {
 function showError(code, message) {
   errorTitle.textContent = "Something went wrong";
   errorMessage.textContent = message || "An error occurred.";
-  errorHint.textContent = ERROR_HINTS[code] || "";
+  errorHint.textContent = ERROR_HINTS[code] || (code ? `Error: ${code}` : "");
+
+  // Restricted pages get softer styling
+  if (code === "INJECTION_FAILED") {
+    errorHint.classList.add("error__hint--restricted");
+  } else {
+    errorHint.classList.remove("error__hint--restricted");
+  }
+
   setState("error");
 }
 
-// ── Summarize Flow ────────────────────────────────────────────
 async function triggerSummarize(forceRefresh = false) {
-  setState("loading");
-
   try {
     const [tab] = await chrome.tabs.query({
       active: true,
       currentWindow: true,
     });
+
     if (!tab?.id) {
       showError("UNEXPECTED_ERROR", "Could not identify the active tab.");
       return;
     }
 
-    // Stage 4 will fully implement this message exchange.
-    // For Stage 1, we just log and show a stub success after a short delay.
-    console.log(
-      "[Contextify Popup] Sending summarize message for tab:",
-      tab.id,
-    );
+    if (isRestrictedUrl(tab.url)) {
+      setState("no-content");
+      return;
+    }
 
-    const response = await chrome.runtime.sendMessage({
-      action: "summarize",
-      tabId: tab.id,
-      url: tab.url,
-      forceRefresh,
+    setState("loading");
+
+    timeoutWarnHandle = setTimeout(() => {
+      const warn = document.getElementById("loadingTimeout");
+      if (warn) warn.classList.add("loading__timeout--visible");
+    }, 8000);
+
+    const responsePromise = new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        { action: "summarize", tabId: tab.id, url: tab.url, forceRefresh },
+        (res) => {
+          if (chrome.runtime.lastError) {
+            resolve({
+              success: false,
+              error: "UNEXPECTED_ERROR",
+              hint: chrome.runtime.lastError.message,
+            });
+            return;
+          }
+          resolve(
+            res || {
+              success: false,
+              error: "UNEXPECTED_ERROR",
+              hint: "Service worker returned no response.",
+            },
+          );
+        },
+      );
     });
 
-    console.log("[Contextify Popup] Response received:", response);
+    const timeoutPromise = new Promise((resolve) =>
+      setTimeout(
+        () =>
+          resolve({
+            success: false,
+            error: "UNEXPECTED_ERROR",
+            hint: "Request timed out after 15 seconds. The page may be too large or the server unreachable.",
+          }),
+        15000,
+      ),
+    );
+
+    const response = await Promise.race([responsePromise, timeoutPromise]);
+
+    console.log("[Contextify Popup] Response:", response);
 
     if (!response?.success) {
-      showError(
-        response?.error || "UNEXPECTED_ERROR",
-        response?.hint || "No response from service worker.",
-      );
+      if (
+        response?.error === "INSUFFICIENT_CONTENT" ||
+        response?.error === "NO_CONTENT"
+      ) {
+        setState("no-content");
+        return;
+      }
+      showError(response?.error || "UNEXPECTED_ERROR", response?.hint);
       return;
     }
 
     const data = response.data;
 
     if (data?.cached && !forceRefresh) {
-      // Show cached state
       renderSummary(data, {
         bullets: cachedBullets,
         insights: cachedInsights,
@@ -259,7 +338,6 @@ async function triggerSummarize(forceRefresh = false) {
         : "Previously cached";
       setState("cached");
     } else {
-      // Show fresh success state
       renderSummary(data, {
         bullets: successBullets,
         insights: successInsights,
@@ -269,40 +347,54 @@ async function triggerSummarize(forceRefresh = false) {
       setState("success");
     }
   } catch (err) {
-    console.error("[Contextify Popup] Summarize error:", err);
+    console.error("[Contextify Popup] Error:", err);
     showError("UNEXPECTED_ERROR", err.message);
   }
 }
 
-/** Format a cached timestamp for display. */
 function formatTimestamp(isoString) {
   try {
-    const date = new Date(isoString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMin = Math.floor(diffMs / 60000);
+    const diffMin = Math.floor((Date.now() - new Date(isoString)) / 60000);
     if (diffMin < 1) return "just now";
     if (diffMin < 60) return `${diffMin}m ago`;
     const diffH = Math.floor(diffMin / 60);
     if (diffH < 24) return `${diffH}h ago`;
-    return date.toLocaleDateString();
+    return new Date(isoString).toLocaleDateString();
   } catch {
     return "";
   }
 }
 
-// ── Button Listeners ──────────────────────────────────────────
 summarizeBtn?.addEventListener("click", () => triggerSummarize(false));
 refreshBtn?.addEventListener("click", () => triggerSummarize(true));
 cachedRefreshBtn?.addEventListener("click", () => triggerSummarize(true));
+cachedNewBtn?.addEventListener("click", () => triggerSummarize(true));
 retryBtn?.addEventListener("click", () => triggerSummarize(false));
 errorResetBtn?.addEventListener("click", () => setState("idle"));
 noContentResetBtn?.addEventListener("click", () => setState("idle"));
 
-// ── Init ──────────────────────────────────────────────────────
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "Enter" &&
+    currentState === "idle" &&
+    document.activeElement !== themeToggle
+  ) {
+    e.preventDefault();
+    triggerSummarize(false);
+  }
+
+  if (
+    e.key === "Escape" &&
+    (currentState === "error" || currentState === "no-content")
+  ) {
+    setState("idle");
+  }
+});
+
 (async function init() {
   await loadTheme();
   await loadPageInfo();
   setState("idle");
+  summarizeBtn?.focus();
   console.log("[Contextify Popup] Initialized.");
 })();

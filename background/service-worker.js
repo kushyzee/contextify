@@ -1,3 +1,5 @@
+import { getCache, setCache, clearCache } from "../utils/storage.js";
+
 const PROXY_URL = "https://contextify-proxy.vercel.app/api/summarize";
 
 const VALID_ACTIONS = new Set(["summarize", "clearCache"]);
@@ -39,11 +41,20 @@ async function handleSummarize(message, sendResponse) {
   const { tabId, url, forceRefresh } = message;
 
   try {
-    // ── Stage 6 will insert cache check here ──────────────
-    // const cached = await getCache(url);
-    // if (cached && !forceRefresh) {
-    //   return sendResponse({ success: true, data: { ...cached, cached: true } });
-    // }
+    if (!forceRefresh) {
+      const cached = await getCache(url);
+      if (cached) {
+        console.log("[Contextify SW] Cache hit for:", url);
+        return sendResponse({
+          success: true,
+          data: {
+            ...cached,
+            cached: true,
+            cachedAt: cached.cachedAt,
+          },
+        });
+      }
+    }
 
     const extracted = await extractContentFromTab(tabId);
 
@@ -75,7 +86,7 @@ async function handleSummarize(message, sendResponse) {
       });
     }
 
-    // await setCache(url, summary.data);
+    await setCache(url, summary.data);
 
     sendResponse({ success: true, data: summary.data });
   } catch (err) {
@@ -90,8 +101,14 @@ async function handleSummarize(message, sendResponse) {
 
 async function handleClearCache(message, sendResponse) {
   try {
-    console.log("[Contextify SW] clearCache for:", message.url);
-    // Fully implemented in Stage 6
+    if (!message.url) {
+      return sendResponse({
+        success: false,
+        error: "MISSING_URL",
+        hint: "No URL provided to clear.",
+      });
+    }
+    await clearCache(message.url);
     sendResponse({ success: true });
   } catch (err) {
     sendResponse({

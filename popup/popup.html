@@ -89,6 +89,7 @@
         id="stateIdle"
         role="region"
         aria-label="Ready to summarize"
+        tabindex="-1"
       >
         <div class="idle-page-info">
           <p class="idle-label">Active page</p>
@@ -135,6 +136,7 @@
             </svg>
             Summarize Page
           </button>
+          <p class="idle-keyboard-hint">or press <kbd>Enter</kbd></p>
         </div>
       </section>
 
@@ -145,6 +147,7 @@
         aria-label="Summarizing page"
         aria-live="polite"
         hidden
+        tabindex="-1"
       >
         <div class="loading-body">
           <div class="spinner" aria-hidden="true">
@@ -176,6 +179,7 @@
         role="region"
         aria-label="Summary results"
         hidden
+        tabindex="-1"
       >
         <div class="success-meta">
           <span class="badge" id="successReadingTime">
@@ -282,6 +286,7 @@
         role="region"
         aria-label="Cached summary"
         hidden
+        tabindex="-1"
       >
         <div class="cached-banner" role="status">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -393,6 +398,7 @@
         role="alert"
         aria-label="Error occurred"
         hidden
+        tabindex="-1"
       >
         <div class="error-body">
           <div class="error-icon" aria-hidden="true">
@@ -445,6 +451,7 @@
         role="region"
         aria-label="No content available"
         hidden
+        tabindex="-1"
       >
         <div class="no-content-body">
           <div class="no-content-icon" aria-hidden="true">
