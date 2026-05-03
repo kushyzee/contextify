@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contextify</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="header-logo">
+        <svg
+          class="header-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path
+            d="M12 3L4 7V12C4 16.418 7.582 20.328 12 21C16.418 20.328 20 16.418 20 12V7L12 3Z"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M9 12L11 14L15 10"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="header-wordmark">Contextify</span>
+      </div>
+      <button
+        class="header-theme-toggle"
+        id="themeToggle"
+        aria-label="Toggle dark/light mode"
+        title="Toggle theme"
+      >
+        <svg
+          class="icon-sun"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="4"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <path
+            d="M12 2V4M12 20V22M4.22 4.22L5.64 5.64M18.36 18.36L19.78 19.78M2 12H4M20 12H22M4.22 19.78L5.64 18.36M18.36 5.64L19.78 4.22"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          />
+        </svg>
+        <svg
+          class="icon-moon"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <path
+            d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </header>
+
+    <main class="main" id="mainContent">
+      <section
+        class="state state-idle"
+        id="stateIdle"
+        role="region"
+        aria-label="Ready to summarize"
+      >
+        <div class="idle-page-info">
+          <p class="idle-label">Active page</p>
+          <p class="idle-title" id="idlePageTitle">Loading page info…</p>
+          <p class="idle-url" id="idlePageUrl"></p>
+        </div>
+
+        <div class="idle-cta">
+          <p class="idle-description">
+            Extract key insights from this page using AI; bullets, takeaways,
+            and reading time in seconds.
+          </p>
+          <button
+            class="btn btn-primary btn-large"
+            id="summarizeBtn"
+            aria-describedby="idlePageTitle"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+              <path
+                d="M3 12C3 7.03 7.03 3 12 3"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-dasharray="2 3"
+              />
+              <path
+                d="M9 12L11 14L15 10"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            Summarize Page
+          </button>
+        </div>
+      </section>
+
+      <section
+        class="state state-loading"
+        id="stateLoading"
+        role="region"
+        aria-label="Summarizing page"
+        aria-live="polite"
+        hidden
+      >
+        <div class="loading-body">
+          <div class="spinner" aria-hidden="true">
+            <div class="spinner-ring"></div>
+            <div class="spinner-ring spinner-ring-2"></div>
+            <svg
+              class="spinner-logo"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 3L4 7V12C4 16.418 7.582 20.328 12 21C16.418 20.328 20 16.418 20 12V7L12 3Z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <p class="loading-message" id="loadingMessage">Analyzing page…</p>
+          <p class="loading-sub">This usually takes a few seconds</p>
+        </div>
+      </section>
+
+      <section
+        class="state state-success"
+        id="stateSuccess"
+        role="region"
+        aria-label="Summary results"
+        hidden
+      >
+        <div class="success-meta">
+          <span class="badge" id="successReadingTime">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M12 7V12L15 14"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            — min read
+          </span>
+          <span class="badge" id="successWordCount">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M4 6H20M4 10H14M4 14H18M4 18H10"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            — words
+          </span>
+        </div>
+
+        <div class="success-section">
+          <h2 class="section-heading">Summary</h2>
+          <ul
+            class="bullet-list"
+            id="successBullets"
+            aria-label="Summary bullet points"
+          ></ul>
+        </div>
+
+        <div class="success-section">
+          <h2 class="section-heading">Key Insights</h2>
+          <ul
+            class="insight-list"
+            id="successInsights"
+            aria-label="Key insights"
+          ></ul>
+        </div>
+
+        <div class="success-actions">
+          <button
+            class="btn btn-ghost btn-sm"
+            id="copyBtn"
+            aria-label="Copy summary to clipboard"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect
+                x="9"
+                y="9"
+                width="13"
+                height="13"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+            Copy
+          </button>
+          <button
+            class="btn btn-ghost btn-sm"
+            id="refreshBtn"
+            aria-label="Re-summarize this page"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M1 4V10H7"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M3.51 15A9 9 0 1020.49 9"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            New Summary
+          </button>
+        </div>
+      </section>
+
+      <section
+        class="state state-cached"
+        id="stateCached"
+        role="region"
+        aria-label="Cached summary"
+        hidden
+      >
+        <div class="cached-banner" role="status">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 22C17.523 22 22 17.523 22 12C22 6.477 17.523 2 12 2C6.477 2 2 6.477 2 12C2 17.523 6.477 22 12 22Z"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+            <path
+              d="M12 8V12L14 14"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          <div>
+            <span class="cached-label">Cached result</span>
+            <span class="cached-timestamp" id="cachedTimestamp"></span>
+          </div>
+          <button
+            class="btn btn-ghost btn-xs"
+            id="cachedRefreshBtn"
+            aria-label="Refresh and re-summarize"
+          >
+            Refresh
+          </button>
+        </div>
+
+        <div class="success-meta">
+          <span class="badge" id="cachedReadingTime">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M12 7V12L15 14"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            — min read
+          </span>
+          <span class="badge" id="cachedWordCount">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M4 6H20M4 10H14M4 14H18M4 18H10"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            — words
+          </span>
+        </div>
+
+        <div class="success-section">
+          <h2 class="section-heading">Summary</h2>
+          <ul
+            class="bullet-list"
+            id="cachedBullets"
+            aria-label="Cached summary bullet points"
+          ></ul>
+        </div>
+
+        <div class="success-section">
+          <h2 class="section-heading">Key Insights</h2>
+          <ul
+            class="insight-list"
+            id="cachedInsights"
+            aria-label="Cached key insights"
+          ></ul>
+        </div>
+
+        <div class="success-actions">
+          <button
+            class="btn btn-ghost btn-sm"
+            id="cachedCopyBtn"
+            aria-label="Copy cached summary to clipboard"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect
+                x="9"
+                y="9"
+                width="13"
+                height="13"
+                rx="2"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+              <path
+                d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"
+                stroke="currentColor"
+                stroke-width="1.5"
+              />
+            </svg>
+            Copy
+          </button>
+        </div>
+      </section>
+
+      <section
+        class="state state-error"
+        id="stateError"
+        role="alert"
+        aria-label="Error occurred"
+        hidden
+      >
+        <div class="error-body">
+          <div class="error-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M12 9V13M12 17H12.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <h2 class="error-title" id="errorTitle">Something went wrong</h2>
+          <p class="error-message" id="errorMessage">
+            An unexpected error occurred.
+          </p>
+          <p class="error-hint" id="errorHint"></p>
+          <div class="error-actions">
+            <button class="btn btn-primary" id="retryBtn">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M1 4V10H7"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M3.51 15A9 9 0 1020.49 9"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Try Again
+            </button>
+            <button class="btn btn-ghost" id="errorResetBtn">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="state state-no-content"
+        id="stateNoContent"
+        role="region"
+        aria-label="No content available"
+        hidden
+      >
+        <div class="no-content-body">
+          <div class="no-content-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M14 2V8H20M16 13H8M16 17H8M10 9H8"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <h2 class="no-content-title">Nothing to summarize</h2>
+          <p class="no-content-message">
+            This page doesn't have enough readable content. Try a news article,
+            blog post, or documentation page.
+          </p>
+          <button class="btn btn-ghost" id="noContentResetBtn">Go Back</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p class="footer-brand">Powered by Gemini 1.5 Flash</p>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
