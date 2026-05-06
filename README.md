@@ -16,6 +16,8 @@ A Chrome Extension (Manifest V3) that extracts any webpage into structured insig
 
 ---
 
+[link to contextify repo](https://github.com/kushyzee/contextify-proxy)
+
 ## Installation
 
 This extension is not listed on the Chrome Web Store. Install it locally in developer mode.
